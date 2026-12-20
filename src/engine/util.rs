@@ -48,9 +48,45 @@ pub fn clean(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// Elements result pages wrap the matched query terms in, in the middle of a
+/// word or right before punctuation.
+const HIGHLIGHT: &[&str] = &["b", "em", "mark", "strong"];
+
 /// The text of `root` itself.
+///
+/// Text separated by an element is joined with a space, so adjacent cells and
+/// labels stay apart. A [`HIGHLIGHT`] element is not such a boundary: the text
+/// around it reads as written (`<b>Rust</b>'s` is `Rust's`, not `Rust 's`).
 pub fn text(root: ElementRef<'_>) -> String {
-    clean(&root.text().collect::<Vec<_>>().join(" "))
+    let mut out = String::new();
+    // Something other than a highlight began or ended since the last text.
+    let mut boundary = false;
+    // `None` is the end of such a node.
+    let mut stack = vec![Some(*root)];
+    while let Some(step) = stack.pop() {
+        let Some(node) = step else {
+            boundary = true;
+            continue;
+        };
+        if let Some(text) = node.value().as_text() {
+            if boundary && !out.is_empty() {
+                out.push(' ');
+            }
+            boundary = false;
+            out.push_str(text);
+            continue;
+        }
+        let highlight = node
+            .value()
+            .as_element()
+            .is_some_and(|element| HIGHLIGHT.contains(&element.name()));
+        if !highlight {
+            boundary = true;
+            stack.push(None);
+        }
+        stack.extend(node.children().rev().map(Some));
+    }
+    clean(&out)
 }
 
 /// The text of the first child matching `css`.
