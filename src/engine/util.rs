@@ -852,6 +852,22 @@ mod tests {
     }
 
     #[test]
+    fn highlighted_text_reads_as_written_and_other_elements_still_separate() {
+        let html = Html::parse_fragment(
+            "<p>The <b>Tokio</b> <b>runtime</b>. A <strong>meta</strong>search engine \
+             (<em>Rust</em>), <mark>러스트</mark>는\n  빠르다, tokio<b>-rs/</b>tokio</p>\
+             <table><tr><td><span>1.4 GB</span><span>5</span><i>a</i>b<!-- -->c</td></tr></table>",
+        );
+        let paragraph = select_one(&html, "p").unwrap().unwrap();
+        assert_eq!(
+            text(paragraph),
+            "The Tokio runtime. A metasearch engine (Rust), 러스트는 빠르다, tokio-rs/tokio"
+        );
+        let cell = select_one(&html, "td").unwrap().unwrap();
+        assert_eq!(text(cell), "1.4 GB 5 a b c");
+    }
+
+    #[test]
     fn tags_are_stripped_from_snippets() {
         assert_eq!(strip_tags("<b>bold</b> text"), "bold text");
     }
